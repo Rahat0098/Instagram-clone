@@ -1,0 +1,4 @@
+ui-mirror/
+tools/.env
+*.log
+__pycache__/
