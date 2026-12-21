@@ -78,10 +78,10 @@ owner's own access key; the app itself was never executed in this session.
   `x-trace-id`; discover returns 40 accounts; per-username returns profile + 15 reels + posts +
   highlights + cursors; responses cached (`x-cache`). Media proxied via `/api/ig-image-proxy`
   (currently returns 500 `fetch failed`).
-- Monetization: access keys sold via `larpfy.store`; Razorpay plan (₹100/day observed), key
+- Monetization: access keys sold via `[external-store]`; Razorpay plan (₹100/day observed), key
   delivered through Telegram; admin webhook log viewer at `/admin/logs` gated by a Telegram
   admin chat id token.
-- Embedded Supabase anon JWT (project `xkgjifugwislpbczoduy`) used as the `apikey` header;
+- Embedded Supabase anon JWT (project `<redacted-project>`) used as the `apikey` header;
   no service key or bot token in the client.
 
 ## Unknowns

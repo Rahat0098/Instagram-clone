@@ -17,7 +17,9 @@ import sys
 import urllib.request
 
 BASE = (sys.argv[1] if len(sys.argv) > 1
-        else os.environ.get("TARGET_BASE", "https://instagram.ebhedhhe.online")).rstrip("/")
+        else os.environ.get("TARGET_BASE", "")).rstrip("/")
+if not BASE:
+    raise SystemExit("Usage: python3 capture_ui.py <target-base-url> (or set TARGET_BASE)")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.abspath(os.environ.get("MIRROR_DIR") or os.path.join(HERE, "..", "ui-mirror"))
 UA = ("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) "

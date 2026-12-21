@@ -69,10 +69,10 @@ div.fixed.inset-0.z-[99999].overflow-y-auto        style {background:"#0a0604"}
 │     ├─ button.w-full.mt-4.flex.items-center.justify-center.gap-2
 │     │  └─ [loading] div (16×16 spinner) | "Unlock " + svg (yf = ArrowRight, 16)
 │     ├─ a.w-full.mt-5.flex.items-center.justify-center.gap-2
-│     │     href="https://extipsinghtpro.store/" target="_blank" rel="noopener noreferrer"
+│     │     href="https://[external-store]/" target="_blank" rel="noopener noreferrer"
 │     │  ├─ svg (Cf = KeyRound, 15, style {flexShrink:0})
 │     │  └─ span → "Don't have a key? View plans & buy — Monthly · Lifetime"
-│     ├─ p.mt-2                                  → "extipsinghtpro.store"
+│     ├─ p.mt-2                                  → "[external-store]"
 │     └─ p                                       → "Device · " + span[SF Mono] {fingerprint}
 └─ style                                         → @keyframes spin + .rzp-* rules
 ```
@@ -234,7 +234,7 @@ API observation-এর সাথে মেলে: `DX-` + 8 base36 chars **[OBSE
 │   │ 🔑 Don't have a key? View plans & buy — Monthly ·  │   │  r999 · border rgba(255,150,60,.45)
 │   │    Lifetime                                      │   │  bg rgba(255,140,40,.08) · #ffc98a
 │   └──────────────────────────────────────────────────┘   │  13.5px / 600
-│                    extipsinghtpro.store                  │  11px / rgba(255,230,200,.4)
+│                    [external-store]                      │  11px / rgba(255,230,200,.4)
 │                                                          │
 │                  Device · DX-XXXXXXXX                    │  10.5px / rgba(255,230,200,.3)
 └──────────────────────────────────────────────────────────┘
@@ -270,9 +270,9 @@ API observation-এর সাথে মেলে: `DX-` + 8 base36 chars **[OBSE
 
 ### 2.1 পরিচয় ও load
 
-- Header comment (`@0`): "Premium key-entry page overlay for Instagram + TikTok editor sites. Restyles the existing React key page in place (no DOM nodes moved or removed), points the buy CTA to https://larpfy.store/ and replaces the old extipsinghtpro.store domain text. Safe on other pages: it only acts when the key-entry elements are present."
+- Header comment (`@0`): "Premium key-entry page overlay for Instagram + TikTok editor sites. Restyles the existing React key page in place (no DOM nodes moved or removed), points the buy CTA to https://[external-store]/ and replaces the old store-domain text. Safe on other pages: it only acts when the key-entry elements are present."
 - `index.html`-এ শেষে: `<script src="/assets/key-ui-11.js" defer></script>` (graph-scrub-07.js-এর পরে, perf-02.js-এর আগে) **[OBSERVED]**।
-- Constants: `STORE_URL='https://larpfy.store/'` (`@370`), `OLD_DOMAIN='extipsinghtpro.store'` (`@413`), `NEW_DOMAIN='larpfy.store'` (`@456`)।
+- Constants: `STORE_URL='https://[external-store]/'` (`@370`), `OLD_DOMAIN='[external-store]'` (`@413`), `NEW_DOMAIN='[external-store]'` (`@456`)।
 - `IS_TIKTOK = location.hostname.indexOf('tiktok') !== -1` (`@561`)। আমাদের host `instagram.ebhedhhe.online` → false → **Instagram/pink palette**।
 
 ### 2.2 Detection selectors (`findKeyPage`, `@11177`)
@@ -294,12 +294,12 @@ function findKeyPage() {
     var bt = buttons[j].textContent.trim();
     if (bt.indexOf('Unlock') === 0 || bt.indexOf('Verify Key') === 0) { btn = buttons[j]; break; }
   }
-  var cta = document.querySelector('a[href*="' + OLD_DOMAIN + '"], a[href*="larpfy.store"]');
+  var cta = document.querySelector('a[href*="' + OLD_DOMAIN + '"], a[href*="[external-store]"]');
   return { input: input, title: title, btn: btn, cta: cta };
 }
 ```
 
-D1-এ: input placeholder `XXXX - XXXX - XXXX` → match; `h1` = `Enter Access Key` → match; button text `Unlock →` → `indexOf('Unlock')===0` → match; CTA `a[href*="extipsinghtpro.store"]` → match। **তিনটিই OBSERVED (DOM code)**।
+D1-এ: input placeholder `XXXX - XXXX - XXXX` → match; `h1` = `Enter Access Key` → match; button text `Unlock →` → `indexOf('Unlock')===0` → match; CTA `a[href*="[external-store]"]` → match। **তিনটিই OBSERVED (DOM code)**।
 
 ### 2.3 Theme palettes (সম্পূর্ণ, exact)
 
@@ -393,11 +393,11 @@ var P = IS_TIKTOK ? { /* TikTok = red */ } : { /* Instagram = pink */ };
    - `position:fixed` হলে `.keyui-fixedscroll` + `scrollTop=0`
    - নাহলে `.keyui-scrollfix`
 7. TikTok-specific: heading `Reels Lab` হলে heading-এর উপরে থাকা ছোট fingerprint SVG badge `.keyui-hide`
-8. CTA থাকলে: `.keyui-cta`; `href` ≠ STORE_URL হলে `href="https://larpfy.store/"`; TikTok-এর stacked CTA-তে `.keyui-cta-stack` আর deepest "View Plans" element-এ `.keyui-cta-inner`
-9. CTA-এর text node-এ `"Don't have a key"` থাকলে পুরো node → `"Don't have a key? Buy at larpfy.store — Monthly · Lifetime →"`
+8. CTA থাকলে: `.keyui-cta`; `href` ≠ STORE_URL হলে `href="https://[external-store]/"`; TikTok-এর stacked CTA-তে `.keyui-cta-stack` আর deepest "View Plans" element-এ `.keyui-cta-inner`
+9. CTA-এর text node-এ `"Don't have a key"` থাকলে পুরো node → `"Don't have a key? Buy at [external-store] — Monthly · Lifetime →"`
 10. `document.body`-এর সব text node walk:
-    - `extipsinghtpro.store` → `larpfy.store` (CTA-এর বাইরে হলে parent-এ `.keyui-domain`)
-    - `trimmed === 'larpfy.store'` → `domainEl`
+    - store-domain text → `[external-store]` (CTA-এর বাইরে হলে parent-এ `.keyui-domain`)
+    - `trimmed === '[external-store]'` → `domainEl`
     - `'Access key nahi hai?'` → `"Don't have an access key?"`
     - `'Monthly & Lifetime plans dekhein aur website se kharidein'` → `'View Monthly & Lifetime plans and buy from our website'`
     - `trimmed === 'Use the key you received from admin.'` বা `'Enter your project access key to continue'` → parent-এ `.keyui-sub`
@@ -446,7 +446,7 @@ Feature grid-এর exact labels:
 │   │                   Unlock  →                      │   │  .keyui-btn pill + shine
 │   └──────────────────────────────────────────────────┘   │
 │   ╭──────────────────────────────────────────────────╮   │
-│   │ 🔑 Don't have a key? Buy at larpfy.store —         │   │  .keyui-cta gradient border
+│   │ 🔑 Don't have a key? Buy at [external-store] —     │   │  .keyui-cta gradient border
 │   │    Monthly · Lifetime →                           │   │
 │   ╰──────────────────────────────────────────────────╯   │
 │   ┌──────────────────┐  ┌──────────────────┐             │  #keyui-features 2×2
@@ -457,7 +457,7 @@ Feature grid-এর exact labels:
 │   │ ⏱ TIME-LIMITED   │  │ ✈ ADMIN NOTIFIED │             │
 │   │    KEYS SUPPORTED│  │    VIA TELEGRAM  │             │
 │   └──────────────────┘  └──────────────────┘             │
-│                      larpfy.store                        │  .keyui-domain 13px/600
+│                      [external-store]                    │  .keyui-domain 13px/600
 │                  Device · DX-XXXXXXXX                    │  (unstyled; see 2.6)
 └──────────────────────────────────────────────────────────┘
 ```
@@ -837,7 +837,7 @@ div.min-h-screen.bg-background.p-4.md:p-8
 const n = await fetch("/api/admin-logs?limit=100", {
   headers: {
     "x-admin-token": t,
-    apikey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…PcvrhH0C8lGMCUXnWmkdiHzwPoMUjWePqnwOvrmAKd0"
+    apikey: "<redacted-credential>"
   }
 });
 const p = await n.json();
@@ -931,7 +931,7 @@ Context-এর অন্যান্য app keys (এই screen-এর scope ন
 `apikey` (সব জায়গায় একই public Supabase anon JWT):
 
 ```
-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhrZ2ppZnVnd2lzbHBiY3pvZHV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzNTMxMjEsImV4cCI6MjEwNzkyOTEyMX0.PcvrhH0C8lGMCUXnWmkdiHzwPoMUjWePqnwOvrmAKd0
+<redacted-credential>
 ```
 
 | # | Method + path | Headers | Body | Response (client যা ব্যবহার করে) |
@@ -1075,8 +1075,8 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhrZ2ppZnV
 | offset | snippet |
 |---|---|
 | 0 | header comment |
-| 370 | `var STORE_URL = 'https://larpfy.store/'` |
-| 413 | `var OLD_DOMAIN = 'extipsinghtpro.store'` |
+| 370 | `var STORE_URL = 'https://[external-store]/'` |
+| 413 | `var OLD_DOMAIN = '[external-store]'` |
 | 561 | `var IS_TIKTOK = location.hostname.indexOf('tiktok') !== -1` |
 | 649 | TikTok palette start (`glow1: 'rgba(254,44,85,.32)'`) |
 | 1533 | Instagram palette start (`glow1: 'rgba(225,48,108,.34)'`) |
@@ -1100,7 +1100,7 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhrZ2ppZnV
 | 12531 | `function apply()` |
 | 13062 | `var card = cardAncestor(page);` |
 | 14381 | `if (page.cta) {` |
-| 15484 | `node.nodeValue = "Don't have a key? Buy at larpfy.store — Monthly · Lifetime →"` |
+| 15484 | `node.nodeValue = "Don't have a key? Buy at [external-store] — Monthly · Lifetime →"` |
 | 17195 | `if (!IS_TIKTOK && card && !document.getElementById('keyui-features'))` |
 | 18846 | `new MutationObserver(schedule)` |
 

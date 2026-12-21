@@ -71,8 +71,8 @@ those events.
 `PaymentPage-Local01.js`: `POST /api/register-payment-contact` (save phone/email before paying)
 and `POST /api/tg-get-key` (fetch the key after a Razorpay payment, delivered via Telegram).
 Copy advertises "Monthly · Lifetime" plans and a support link `/support`. The runtime overlay
-`key-ui-11.js` redirects the buy CTA to `https://larpfy.store/` (previously
-`extipsinghtpro.store`).
+`key-ui-11.js` redirects the buy CTA to `https://[external-store]/` (away from the
+old operator store domain).
 
 ## Admin logs
 
@@ -83,7 +83,7 @@ not stored.
 
 ## Credentials found in the client
 
-- A Supabase **anon** JWT (role `anon`, project ref `xkgjifugwislpbczoduy`, iss `supabase`,
+- A Supabase **anon** JWT (role `anon`, project ref `<redacted-project>`, iss `supabase`,
   exp 2107929121) is embedded and used as the `apikey` header. Anon keys are public by design;
   no service-role key or secret is present.
 - No API secret, bot token, admin token, or private key exists in the client bundles.

@@ -1,0 +1,31 @@
+# SafeLine <-> our Python app — REFERENCE SNIPPET ONLY (setup.sh does not use it).
+#
+# SafeLine's `tengine` container runs with `network_mode: host` in the official
+# compose.yaml. It therefore shares the VPS host network and reaches our app
+# directly at 127.0.0.1:8000 — no extra Docker network, link or port mapping is
+# needed for the backend.
+#
+#   client --80/443--> SafeLine tengine (host net) --127.0.0.1:8000--> python3 tools/serve.py 8000
+#
+# In the SafeLine UI, add the Application with upstream:
+#     http://127.0.0.1:8000
+# (If the app ever runs in its own container instead, use the host gateway,
+#  e.g. http://host.docker.internal:8000 with extra_hosts: host-gateway, or the
+#  safeline-ce bridge gateway address.)
+#
+# Optional — ONLY if you choose to containerize the app. Our current startup is
+# host-based, so this block stays commented:
+#
+# services:
+#   instagram-clone:
+#     build: ../../                 # repo root (needs a Dockerfile)
+#     command: ["python3", "tools/serve.py", "8000"]
+#     restart: always
+#     network_mode: host            # keeps 127.0.0.1:8000 reachable by tengine
+#
+# ACL reminder (configured in the SafeLine UI, not here):
+#   Block /admin*    -> app already returns 404 on /admin, /admin.css, /admin.js
+#   Allow  /panel-*  -> the secret admin path (random /panel-<hex> or ADMIN_PATH)
+#   /api/admin/* is NOT matched by /admin* (cookie-based API auth).
+#
+# No passwords, keys or real secrets belong in this file.

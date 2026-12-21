@@ -150,21 +150,21 @@ magenta→orange with a white key glyph), gradient pink heading **Enter Access K
 subtitle "Use the key you received from admin." (13px, cream at 55% opacity), a rounded key
 input (placeholder key), an error strip (e.g. "Invalid access key." with a warning triangle),
 a full-width pink gradient **Unlock →** button, an outlined gradient-border button
-"Don't have a key? Buy at larpfy.store — Monthly · Lifetime →", a 2×2 feature grid
+"Don't have a key? Buy at [external-store] — Monthly · Lifetime →", a 2×2 feature grid
 (SECURE KEY-BASED AUTHENTICATION, DEVICE-LOCKED ACCESS, TIME-LIMITED KEYS SUPPORTED,
 ADMIN NOTIFIED VIA TELEGRAM), the store domain, and a faint `Device · DX-XXXXXXXX` line
 (monospace). Attribution: the heading/subtitle/input/error/Unlock/device line come from the main
-bundle; the badges, the "Buy at larpfy.store" wording and the store-domain override are injected
+bundle; the badges, the "Buy at [external-store]" wording and the store-domain override are injected
 by `key-ui-11.js` at runtime (the shipped bundle still says "View plans & buy" and
-`extipsinghtpro.store`). Exact colors/spacing are in the shipped CSS and the mirror.
+`[external-store]`). Exact colors/spacing are in the shipped CSS and the mirror.
 
 ## Extra UI overlays injected at runtime
 
 - `graph-scrub-07.js`: finger-scrub tooltip overlay for every Recharts graph (vertical line, dot,
   dark tooltip with value + date), because the graph wrapper has pointer-events disabled.
 - `key-ui-11.js`: restyles the key page in place (pink theme for Instagram host, red for TikTok),
-  rewrites the store domain `extipsinghtpro.store → larpfy.store` and points the buy CTA to
-  `https://larpfy.store/`.
+  rewrites the operator store domain (`[external-store]`) and points the buy CTA to
+  `https://[external-store]/`.
 - `perf-02.js`: lazy-loads below-the-fold images, paints a static first frame for grid thumbnail
   videos (muted, no controls, ≤420px), pauses off-screen videos.
 

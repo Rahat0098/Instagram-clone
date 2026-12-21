@@ -1,4 +1,7 @@
 ui-mirror/
 tools/.env
+tools/.admin-url*
+tools/app.db
+tools/app.db-*
 *.log
 __pycache__/

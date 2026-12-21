@@ -19,7 +19,7 @@ replayed, so no client-side alert was sent.
 ## Auth model
 
 Every call sends:
-- `apikey: <Supabase anon JWT>` (public anon key, project ref `xkgjifugwislpbczoduy`)
+- `apikey: <Supabase anon JWT>` (public anon key, project ref `<redacted-project>`)
 - `x-access-key: <access key>` (scraper only)
 - `x-device-fp: <device fingerprint>` (format `DX-` + 8 base36 chars)
 - `x-trace-id: <uuid>` (scraper only)

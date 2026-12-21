@@ -119,7 +119,7 @@ tools/
 ## 6. Backend API (observed with the owner's key)
 
 All calls are same-origin `/api/*` and carry `apikey: <Supabase anon JWT>`
-(project ref `xkgjifugwislpbczoduy`; anon keys are public by design, no service
+(project ref `<redacted-project>`; anon keys are public by design, no service
 key exists in the client). Scraper calls add `x-access-key`, `x-device-fp`,
 `x-trace-id`.
 
