@@ -424,7 +424,22 @@ async function route(req: Request): Promise<Response> {
     if (path === "/api/admin/logs" && method === "GET") return logs(req);
     if (path === "/api/admin/settings" && (method === "GET" || method === "PUT" || method === "PATCH")) return settings(req, method);
     if (path === "/api/admin/password" && method === "POST") return changePassword(req);
-    if (path === "/api/admin/api-test" && method === "POST") return response({ ok: true, reachable: false, status: 0, preview: "API test is not configured yet." });
+    if (path === "/api/admin/api-test" && method === "POST") {
+    const body = await jsonBody(req);
+    const base = text(body.scrap_api_base, 300);
+    if (!base || !/^https?:\/\//i.test(base)) return response({ ok: true, reachable: false, status: 0, preview: "Enter a valid http(s) API base URL first.", ms: 0 });
+    const started = Date.now();
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const testRes = await fetch(base, { signal: controller.signal, headers: { "Accept": "application/json" } });
+      clearTimeout(timer);
+      const preview = (await testRes.text()).slice(0, 220);
+      return response({ ok: true, reachable: true, status: testRes.status, content_type: testRes.headers.get("content-type") || "", preview, ms: Date.now() - started });
+    } catch (err) {
+      return response({ ok: true, reachable: false, status: 0, error: err instanceof Error ? err.message : "Connection failed", ms: Date.now() - started });
+    }
+  }
     throw new ApiError(404, "Unknown admin endpoint.");
   }
   throw new ApiError(404, "Not found.");
