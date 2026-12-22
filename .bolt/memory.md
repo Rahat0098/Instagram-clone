@@ -2,10 +2,9 @@
 
 ## Product intent & audience
 
-- Workspace is an analysis/reference project, not a deployable app: written reports (`docs`), Python CLI tools, demo data files, standalone HTML/CSS assets; no package.json.
-- Docs describe specs for a mobile-style social analytics UI (feed, profile, reels insights, analytics screens).
-- Docs specify that a rebuild must use its own name/branding, not Instagram's.
-- Audience: not yet established.
+- Project is a deployable mobile-style social analytics app (feed, profile, reels insights, analytics screens) with its own branding — not Instagram's.
+- Backed by Supabase; has an Admin Panel (Access Keys, API & Settings) used by the owner to manage access and configuration.
+- Audience: owner/admin plus end users who log in with access keys (device-bound login model).
 
 ## Brand personality & voice
 
@@ -13,16 +12,19 @@
 
 ## Visual design & UX direction
 
-- Not yet established beyond specs' mobile-style analytics UI (feed, profile, reels insights, analytics screens).
+- Mobile-style UI with feed, profile, reels insights, and analytics screens; includes a web login page gated by access keys.
+- Admin Panel sections observed: Access Keys (status, device limit, expiry, device binding, Reset Devices action), API & Settings (Scraper API Base, Scraper API Key, Scraper Device ID, api_mode).
 
 ## Decisions, constraints & rationale
 
-- Deployment failed (ENOENT: no package.json) because the workspace has no app; declined to add dummy files just to pass deployment — offered to build the app from specs instead.
-- `.bolt/prompt` is authoritative for explicit user knowledge and global instructions; not present/empty this turn.
-- No authentication requirements identified; never store credentials here if introduced later.
+- Access control: users log in with access keys validated against Supabase; keys can be single-device (device limit) and bound to a device ID; resetting devices is required to move a key to another phone/browser.
+- Supabase credentials are not entered in the Admin Panel — connection is server-side; users were told to leave those fields empty.
+- Scraper API settings in Admin Panel are only for an external scraper service; `api_mode` currently `mock`, so live analytics data will not appear until a real scraper API is connected.
+- Key-authentication issues were diagnosed as stale/published frontend build or device binding, not database problems.
+- No secrets in this file: never store access keys, device IDs, tokens, or Supabase keys here — reference only that they exist in Supabase/secure storage.
 
 ## Open questions & assumptions
 
-- Assumption: workspace is research/spec-only; the intended deployable app may live in another project.
-- Awaiting user direction: build the app from specs vs. point to the correct project.
-- Unknown: target users, backend/database choice, design direction.
+- Unknown: final brand name, target users, real scraper API provider.
+- Assumption: live frontend deployment may lag the current code (cache/published build mismatch caused a key-validation failure).
+- Awaiting confirmation whether real Instagram scraper API integration is planned and via which service.
