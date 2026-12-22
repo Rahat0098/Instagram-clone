@@ -69,6 +69,18 @@ async function resolveUserId(value: unknown): Promise<string | null> {
 function nowIso(): string { return new Date().toISOString(); }
 function clientIp(req: Request): string { return text(req.headers.get("x-forwarded-for")?.split(",")[0] || "", 80); }
 function userAgentHash(req: Request): Promise<string> { return sha256(text(req.headers.get("user-agent"), 500)); }
+function telegramUrl(value: unknown): string {
+  const raw = text(value, 255);
+  if (!raw) return "";
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://t.me/${raw.replace(/^@/, "")}`;
+  try {
+    const url = new URL(candidate);
+    if (!["t.me", "www.t.me", "telegram.me", "www.telegram.me"].includes(url.hostname.toLowerCase())) return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
 
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
@@ -350,15 +362,20 @@ function expiry(value: unknown): string | null {
 }
 
 async function keyList(): Promise<Record<string, unknown>[]> {
-  const { data, error } = await supabase.from("access_keys").select("*, reel_users(name,telegram)").order("created_at", { ascending: false });
+  const { data, error } = await supabase.from("access_keys").select("*").order("created_at", { ascending: false });
   if (error) throw error;
-  const { data: devices } = await supabase.from("key_devices").select("key_id");
-  const { data: logs } = await supabase.from("usage_logs").select("key_id,created_at").order("created_at", { ascending: false }).limit(5000);
+  const { data: devices, error: devicesError } = await supabase.from("key_devices").select("key_id");
+  if (devicesError) throw devicesError;
+  const { data: logs, error: logsError } = await supabase.from("usage_logs").select("key_id,created_at").order("created_at", { ascending: false }).limit(5000);
+  if (logsError) throw logsError;
+  const userIds = Array.from(new Set((data || []).map((row) => row.user_id).filter(Boolean)));
+  const { data: users, error: usersError } = userIds.length ? await supabase.from("reel_users").select("id,name,telegram").in("id", userIds) : { data: [], error: null };
+  if (usersError) throw usersError;
   return (data || []).map((row) => {
     const relatedDevices = (devices || []).filter((device) => device.key_id === row.id);
     const relatedLogs = (logs || []).filter((log) => log.key_id === row.id);
     const latest = relatedLogs[0]?.created_at || null;
-    const owner = Array.isArray(row.reel_users) ? row.reel_users[0] : row.reel_users;
+    const owner = (users || []).find((user) => user.id === row.user_id);
     return { ...row, key: row.key_value, user_name: owner?.name || "", user_telegram: owner?.telegram || "", devices_count: relatedDevices.length, requests_count: relatedLogs.length, last_request_at: latest, expired: isExpired(row) };
   });
 }
@@ -409,9 +426,19 @@ async function overview(): Promise<Response> {
 
 async function devices(method: string, tail: string): Promise<Response> {
   if (method === "GET" && !tail) {
-    const { data, error } = await supabase.from("key_devices").select("*, access_keys(key_value,label,user_id,reel_users(name))").order("last_seen", { ascending: false });
-    if (error) throw error;
-    return response({ devices: (data || []).map((row) => ({ ...row, key_value: row.access_keys?.key_value || "", key_label: row.access_keys?.label || "", user_name: row.access_keys?.reel_users?.name || "", fingerprint: row.fingerprint })) });
+    const { data: deviceRows, error: devicesError } = await supabase.from("key_devices").select("*").order("last_seen", { ascending: false });
+    if (devicesError) throw devicesError;
+    const keyIds = Array.from(new Set((deviceRows || []).map((row) => row.key_id).filter(Boolean)));
+    const { data: keyRows, error: keysError } = keyIds.length ? await supabase.from("access_keys").select("id,key_value,label,user_id").in("id", keyIds) : { data: [], error: null };
+    if (keysError) throw keysError;
+    const userIds = Array.from(new Set((keyRows || []).map((row) => row.user_id).filter(Boolean)));
+    const { data: userRows, error: usersError } = userIds.length ? await supabase.from("reel_users").select("id,name").in("id", userIds) : { data: [], error: null };
+    if (usersError) throw usersError;
+    return response({ devices: (deviceRows || []).map((row) => {
+      const key = (keyRows || []).find((item) => item.id === row.key_id);
+      const user = (userRows || []).find((item) => item.id === key?.user_id);
+      return { ...row, key_value: key?.key_value || "", key_label: key?.label || "", user_name: user?.name || "", fingerprint: row.fingerprint };
+    }) });
   }
   if (method === "DELETE" && tail) {
     const { error } = await supabase.from("key_devices").delete().eq("id", tail);
@@ -438,7 +465,11 @@ async function settings(req: Request, method: string): Promise<Response> {
     return response({ brand_name: await setting("brand_name", "ReelLens"), brand_tagline: await setting("brand_tagline"), telegram_support: await setting("telegram_support"), logo_url: await setting("logo_url", "/brand-logo.svg"), api_mode: await setting("api_mode", "mock"), scrap_api_base: await setting("scrap_api_base"), scrap_api_key_set: Boolean(apiKey), scrap_api_key_hint: apiKey ? `••••••${apiKey.slice(-4)}` : "", scrap_device_fp: await setting("scrap_device_fp"), default_password: false });
   }
   const body = await jsonBody(req);
-  for (const key of ["brand_name", "brand_tagline", "telegram_support", "logo_url", "api_mode", "scrap_api_base", "scrap_device_fp"]) if (key in body) await setSetting(key, text(body[key], key === "logo_url" ? 400000 : 1000));
+  for (const key of ["brand_name", "brand_tagline", "telegram_support", "logo_url", "api_mode", "scrap_api_base", "scrap_device_fp"]) {
+    if (!(key in body)) continue;
+    const value = key === "telegram_support" ? telegramUrl(body[key]) : text(body[key], key === "logo_url" ? 400000 : 1000);
+    await setSetting(key, value);
+  }
   if (body.clear_scrap_api_key) await setSetting("scrap_api_key", "");
   else if (text(body.scrap_api_key)) await setSetting("scrap_api_key", text(body.scrap_api_key, 1000));
   return settings(req, "GET");
