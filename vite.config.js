@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
       input: [
         `${webAssets}/index.html`,
         `${webAssets}/login.html`,
-        `${webAssets}/Rahat123@@@-admin/index.html`,
+        `${webAssets}/inside-rahat-admin/index.html`,
       ],
     },
   },

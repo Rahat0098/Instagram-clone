@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "node --check vite.config.js && node --check tools/web_assets/login.js && node --check 'tools/web_assets/Rahat123@@@-admin/cp.js' && node --check tools/web_assets/auth-guard.js && esbuild supabase/functions/app-api/index.ts --bundle --format=esm --platform=neutral --external:'npm:*' --outfile=/tmp/reellens-app-api.js",
+    "typecheck": "node --check vite.config.js && node --check tools/web_assets/login.js && node --check tools/web_assets/inside-rahat-admin/cp.js && node --check tools/web_assets/auth-guard.js && esbuild supabase/functions/app-api/index.ts --bundle --format=esm --platform=neutral --external:'npm:*' --outfile=/tmp/reellens-app-api.js",
     "preview": "vite preview"
   },
   "devDependencies": {
