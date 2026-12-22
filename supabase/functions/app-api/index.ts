@@ -170,6 +170,44 @@ async function bindDevice(key: Record<string, unknown>, fingerprint: string, req
   return { ok: true, limit: false };
 }
 
+async function registerKeyUser(key: Record<string, unknown>, req: Request): Promise<Record<string, unknown>> {
+  const ip = clientIp(req);
+  if (key.user_id) {
+    const { data, error } = await supabase.from("reel_users").update({ last_ip: ip, updated_at: nowIso() }).eq("id", key.user_id).select("id").maybeSingle();
+    if (error) throw error;
+    if (data) return { ...key, user_id: data.id };
+    return key;
+  }
+
+  const name = text(key.label, 120) || `User ${String(key.key_value).slice(-4)}`;
+  const { data: created, error: createError } = await supabase.from("reel_users").insert({
+    name,
+    account_key_id: key.id,
+    last_ip: ip,
+    notes: "Automatically registered from first access-key login.",
+  }).select("id").maybeSingle();
+
+  if (createError && createError.code !== "23505") throw createError;
+  const userId = created?.id;
+  if (userId) {
+    const { data: linked, error: linkError } = await supabase.from("access_keys").update({ user_id: userId, updated_at: nowIso() }).eq("id", key.id).is("user_id", null).select("*").maybeSingle();
+    if (linkError) throw linkError;
+    if (linked) return linked;
+  }
+
+  const { data: existingUser, error: existingUserError } = await supabase.from("reel_users").select("id").eq("account_key_id", key.id).maybeSingle();
+  if (existingUserError) throw existingUserError;
+  if (existingUser) {
+    const { data: linked, error: linkError } = await supabase.from("access_keys").update({ user_id: existingUser.id, updated_at: nowIso() }).eq("id", key.id).is("user_id", null).select("*").maybeSingle();
+    if (linkError) throw linkError;
+    if (linked) return linked;
+  }
+
+  const latestKey = await getKey(String(key.key_value));
+  if (latestKey?.user_id) return latestKey;
+  throw new ApiError(500, "Could not register this user account.");
+}
+
 function keyPayload(key: Record<string, unknown>): Record<string, unknown> {
   return { id: key.id, key: key.key_value, user_id: key.user_id || null, label: key.label || "", status: key.status, max_devices: key.max_devices, activated_at: key.activated_at, expires_at: key.expires_at, expired: isExpired(key) };
 }
@@ -222,13 +260,14 @@ async function checkKey(req: Request): Promise<Response> {
     await logUsage(result.key, "AUTH_FAILED", req, result.error.status, String(result.error.body.code || "failed"), fingerprint);
     return response(result.error.body, result.error.status);
   }
-  const binding = await bindDevice(result.key!, fingerprint, req);
+  const registeredKey = await registerKeyUser(result.key!, req);
+  const binding = await bindDevice(registeredKey, fingerprint, req);
   if (!binding.ok) {
-    await logUsage(result.key, "AUTH_FAILED", req, 403, "device_limit", fingerprint);
+    await logUsage(registeredKey, "AUTH_FAILED", req, 403, "device_limit", fingerprint);
     return response({ valid: false, code: "device_limit", error: "This key has reached its device limit." }, 403);
   }
-  await logUsage(result.key, "LOGIN", req, 200, `device=${fingerprint}`, fingerprint);
-  return response({ valid: true, ...keyPayload(result.key!) });
+  await logUsage(registeredKey, "LOGIN", req, 200, `device=${fingerprint}`, fingerprint);
+  return response({ valid: true, ...keyPayload(registeredKey) });
 }
 
 async function statusKey(req: Request): Promise<Response> {
@@ -243,17 +282,24 @@ async function statusKey(req: Request): Promise<Response> {
   return response({ valid: true, ...keyPayload(result.key!) });
 }
 
-function userPayload(row: Record<string, unknown>, keysCount = 0, devicesCount = 0): Record<string, unknown> {
-  return { id: row.id, name: row.name, telegram: row.telegram || "", email: row.email || "", phone: row.phone || "", notes: row.notes || "", status: row.status, created_at: row.created_at, keys_count: keysCount, devices_count: devicesCount };
+function userPayload(row: Record<string, unknown>, keysCount = 0, devicesCount = 0, keys: Record<string, unknown>[] = [], devices: Record<string, unknown>[] = []): Record<string, unknown> {
+  const ipAddresses = Array.from(new Set([row.last_ip, ...devices.map((device) => device.last_ip)].filter(Boolean)));
+  return { id: row.id, name: row.name, telegram: row.telegram || "", email: row.email || "", phone: row.phone || "", notes: row.notes || "", status: row.status, created_at: row.created_at, account_key_id: row.account_key_id || null, last_ip: row.last_ip || "", ip_addresses: ipAddresses, keys, devices, keys_count: keysCount, devices_count: devicesCount };
 }
 
 async function adminUsers(req: Request, method: string, tail: string): Promise<Response> {
   if (method === "GET" && !tail) {
     const { data, error } = await supabase.from("reel_users").select("*").order("created_at", { ascending: false });
     if (error) throw error;
-    const { data: keys } = await supabase.from("access_keys").select("id,user_id");
-    const { data: devices } = await supabase.from("key_devices").select("key_id");
-    return response({ users: (data || []).map((row) => userPayload(row, (keys || []).filter((key) => key.user_id === row.id).length, (devices || []).filter((device) => (keys || []).some((key) => key.id === device.key_id && key.user_id === row.id)).length)) });
+    const { data: keys, error: keysError } = await supabase.from("access_keys").select("id,key_value,user_id,label,status,expires_at");
+    if (keysError) throw keysError;
+    const { data: devices, error: devicesError } = await supabase.from("key_devices").select("id,key_id,fingerprint,last_ip,last_seen");
+    if (devicesError) throw devicesError;
+    return response({ users: (data || []).map((row) => {
+      const userKeys = (keys || []).filter((key) => key.user_id === row.id);
+      const userDevices = (devices || []).filter((device) => userKeys.some((key) => key.id === device.key_id));
+      return userPayload(row, userKeys.length, userDevices.length, userKeys, userDevices);
+    }) });
   }
   if (method === "POST" && !tail) {
     const body = await jsonBody(req);

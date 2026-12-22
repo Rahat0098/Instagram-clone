@@ -326,11 +326,25 @@
 
   function renderUsers() {
     var rows = state.users || [];
-    var html = '<table class="data-table"><thead><tr><th>User</th><th>Telegram</th><th>Contact</th><th>Status</th><th>Keys</th><th>Devices</th><th>Created</th><th>Actions</th></tr></thead><tbody>';
+    var html = '<table class="data-table"><thead><tr><th>User</th><th>Access Key</th><th>Device ID</th><th>IP Address</th><th>Telegram</th><th>Contact</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>';
     if (!rows.length) {
-      html += '<tr class="empty-row"><td colspan="8">No users yet. Add a user, then create a key for them.</td></tr>';
+      html += '<tr class="empty-row"><td colspan="9">No users yet. A user is added here automatically the first time someone activates a key.</td></tr>';
     } else {
       rows.forEach(function (u) {
+        var keys = u.keys || [];
+        var devices = u.devices || [];
+        var keyCell = keys.length
+          ? keys.map(function (k) {
+              return '<div><span class="key-text">' + esc(k.key_value) + '</span> <button type="button" class="copy-btn" data-copy="' + esc(k.key_value) + '">Copy</button></div>';
+            }).join('')
+          : '—';
+        var deviceCell = devices.length
+          ? devices.map(function (d) {
+              return '<div><span class="mono">' + esc(d.fingerprint) + '</span><div class="cell-sub">' + esc(d.last_seen ? 'Seen ' + d.last_seen.slice(0, 10) : '') + '</div></div>';
+            }).join('')
+          : '<span class="cell-sub">Not activated yet</span>';
+        var ips = (u.ip_addresses && u.ip_addresses.length ? u.ip_addresses : [u.last_ip]).filter(Boolean);
+        var ipCell = ips.length ? ips.map(esc).join('<br>') : '—';
         var tg = u.telegram
           ? (/^https?:\/\//i.test(u.telegram)
               ? '<a href="' + esc(u.telegram) + '" target="_blank" rel="noopener noreferrer">' + esc(u.telegram.replace(/^https?:\/\/(t\.me\/)?/i, '@')) + '</a>'
@@ -338,11 +352,12 @@
           : '—';
         var contact = [u.email, u.phone].filter(Boolean).map(esc).join('<br>') || '—';
         html += '<tr><td><div class="cell-main">' + esc(u.name) + '</div>' + (u.notes ? '<div class="cell-sub" title="' + esc(u.notes) + '">' + esc(u.notes) + '</div>' : '') + '</td>' +
+          '<td>' + keyCell + '</td>' +
+          '<td>' + deviceCell + '</td>' +
+          '<td>' + ipCell + '</td>' +
           '<td>' + tg + '</td>' +
           '<td>' + contact + '</td>' +
           '<td>' + statusBadge(u.status === 'disabled' ? 'disabled' : 'active', false) + '</td>' +
-          '<td>' + esc(u.keys_count || 0) + '</td>' +
-          '<td>' + esc(u.devices_count || 0) + '</td>' +
           '<td>' + fmtDate(u.created_at) + '</td>' +
           '<td><div class="row-actions">' +
           '<button type="button" class="btn btn-sm" data-action="edit-user" data-id="' + u.id + '">Edit</button>' +
