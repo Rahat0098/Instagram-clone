@@ -2,8 +2,9 @@
 
 ## Product intent & audience
 
-- Project is a deployable mobile-style social analytics app (feed, profile, reels insights, analytics screens) with its own branding — not Instagram's.
-- Backed by Supabase; has an Admin Panel (Access Keys, API & Settings) used by the owner to manage access and configuration.
+- Deployable mobile-style social analytics app (feed, profile, reels insights, analytics screens) with its own branding — not Instagram's.
+- Supabase is the sole backend: users, access keys, device bindings, login logs, admin sessions, and settings all persist there (user confirmed full migration to Supabase).
+- Admin Panel (accessible at `/inside-rahat-admin`) used by owner to manage Users, Access Keys, and API & Settings.
 - Audience: owner/admin plus end users who log in with access keys (device-bound login model).
 
 ## Brand personality & voice
@@ -12,19 +13,21 @@
 
 ## Visual design & UX direction
 
-- Mobile-style UI with feed, profile, reels insights, and analytics screens; includes a web login page gated by access keys.
-- Admin Panel sections observed: Access Keys (status, device limit, expiry, device binding, Reset Devices action), API & Settings (Scraper API Base, Scraper API Key, Scraper Device ID, api_mode).
+- Mobile-style UI with feed, profile, reels insights, and analytics screens; web login page gated by access keys.
+- Admin Panel sections: Users (Add User flow), Access Keys (status, device limit, expiry, device binding, Reset Devices, User assignment dropdown on create/edit), API & Settings (Scraper API Base/Key/Device ID, api_mode).
 
 ## Decisions, constraints & rationale
 
-- Access control: users log in with access keys validated against Supabase; keys can be single-device (device limit) and bound to a device ID; resetting devices is required to move a key to another phone/browser.
-- Supabase credentials are not entered in the Admin Panel — connection is server-side; users were told to leave those fields empty.
-- Scraper API settings in Admin Panel are only for an external scraper service; `api_mode` currently `mock`, so live analytics data will not appear until a real scraper API is connected.
-- Key-authentication issues were diagnosed as stale/published frontend build or device binding, not database problems.
-- No secrets in this file: never store access keys, device IDs, tokens, or Supabase keys here — reference only that they exist in Supabase/secure storage.
+- Access control: users log in with access keys validated server-side against Supabase; keys can be device-limited and bound to a device ID; Reset Devices required to move a key to another device.
+- Fixed bug: keys were created "Unassigned" because the Admin Panel sent the Supabase user ID (UUID) as a number. Fix: pass UUID correctly and verify user server-side. Pre-existing keys must be manually edited to assign a User; new keys should have User selected before Create.
+- Full Supabase persistence: users, keys, device bindings, login logs, admin sessions, and settings all stored in Supabase — no local-only data.
+- Supabase connection is server-side; credentials are never entered in the Admin Panel.
+- Scraper API settings are for an external scraper service only; `api_mode` is `mock`, so live analytics data won't appear until a real scraper API is connected.
+- Past key-validation failures stemmed from stale published builds or device binding, not the database — after fixes, Publish → Republish is required.
+- No secrets in this file: never store access keys, device IDs, tokens, or Supabase keys — reference only that they exist in Supabase/secure storage.
 
 ## Open questions & assumptions
 
 - Unknown: final brand name, target users, real scraper API provider.
-- Assumption: live frontend deployment may lag the current code (cache/published build mismatch caused a key-validation failure).
+- Assumption: published frontend may lag current code (republish needed after backend changes).
 - Awaiting confirmation whether real Instagram scraper API integration is planned and via which service.

@@ -526,7 +526,7 @@
       var fd = new FormData(e.target);
       var payload = {
         label: String(fd.get('label') || '').trim(),
-        user_id: fd.get('user_id') ? Number(fd.get('user_id')) : null,
+        user_id: String(fd.get('user_id') || '').trim() || null,
         max_devices: Number(fd.get('max_devices') || 1),
         expires_at: String(fd.get('expires_at') || ''),
         notes: String(fd.get('notes') || '').trim(),

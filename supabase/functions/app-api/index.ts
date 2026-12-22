@@ -55,6 +55,17 @@ function normalizeKey(value: unknown): string {
 
 function validKey(value: string): boolean { return /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(value); }
 function validFingerprint(value: string): boolean { return /^DX-[A-Z0-9]{8}$/.test(value); }
+function validUuid(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
+
+async function resolveUserId(value: unknown): Promise<string | null> {
+  const userId = text(value, 80);
+  if (!userId) return null;
+  if (!validUuid(userId)) throw new ApiError(400, "Selected user is invalid.");
+  const { data, error } = await supabase.from("reel_users").select("id").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new ApiError(400, "Selected user was not found.");
+  return userId;
+}
 function nowIso(): string { return new Date().toISOString(); }
 function clientIp(req: Request): string { return text(req.headers.get("x-forwarded-for")?.split(",")[0] || "", 80); }
 function userAgentHash(req: Request): Promise<string> { return sha256(text(req.headers.get("user-agent"), 500)); }
@@ -94,14 +105,14 @@ async function setSetting(key: string, value: string): Promise<void> {
   if (error) throw error;
 }
 
-async function logUsage(key: Record<string, unknown> | null, action: string, req: Request, status: number, meta = ""): Promise<void> {
+async function logUsage(key: Record<string, unknown> | null, action: string, req: Request, status: number, meta = "", deviceFp = ""): Promise<void> {
   const { error } = await supabase.from("usage_logs").insert({
     key_id: key?.id ?? null,
     key_value: key?.key_value ?? "",
     user_id: key?.user_id ?? null,
     action,
     path: new URL(req.url).pathname,
-    device_fp: text(req.headers.get("x-device-fp"), 32).toUpperCase(),
+    device_fp: (deviceFp || text(req.headers.get("x-device-fp"), 32)).toUpperCase(),
     ip: clientIp(req),
     status,
     meta: text(meta, 500),
@@ -160,7 +171,7 @@ async function bindDevice(key: Record<string, unknown>, fingerprint: string, req
 }
 
 function keyPayload(key: Record<string, unknown>): Record<string, unknown> {
-  return { id: key.id, key: key.key_value, label: key.label || "", status: key.status, max_devices: key.max_devices, activated_at: key.activated_at, expires_at: key.expires_at, expired: isExpired(key) };
+  return { id: key.id, key: key.key_value, user_id: key.user_id || null, label: key.label || "", status: key.status, max_devices: key.max_devices, activated_at: key.activated_at, expires_at: key.expires_at, expired: isExpired(key) };
 }
 
 function cookieToken(req: Request): string {
@@ -208,15 +219,15 @@ async function checkKey(req: Request): Promise<Response> {
   const fingerprint = text(body.deviceFingerprint || body.device_fp || req.headers.get("x-device-fp"), 32).toUpperCase();
   const result = await validateKey(keyValue, fingerprint);
   if (result.error) {
-    await logUsage(result.key, "AUTH_FAILED", req, result.error.status, String(result.error.body.code || "failed"));
+    await logUsage(result.key, "AUTH_FAILED", req, result.error.status, String(result.error.body.code || "failed"), fingerprint);
     return response(result.error.body, result.error.status);
   }
   const binding = await bindDevice(result.key!, fingerprint, req);
   if (!binding.ok) {
-    await logUsage(result.key, "AUTH_FAILED", req, 403, "device_limit");
+    await logUsage(result.key, "AUTH_FAILED", req, 403, "device_limit", fingerprint);
     return response({ valid: false, code: "device_limit", error: "This key has reached its device limit." }, 403);
   }
-  await logUsage(result.key, "LOGIN", req, 200, `device=${fingerprint}`);
+  await logUsage(result.key, "LOGIN", req, 200, `device=${fingerprint}`, fingerprint);
   return response({ valid: true, ...keyPayload(result.key!) });
 }
 
@@ -312,7 +323,8 @@ async function adminKeys(req: Request, method: string, tail: string): Promise<Re
     const body = await jsonBody(req);
     const keyValue = normalizeKey(body.key || generatedKey());
     if (!validKey(keyValue)) throw new ApiError(400, "Custom key must be in XXXX-XXXX-XXXX format.");
-    const { data, error } = await supabase.from("access_keys").insert({ key_value: keyValue, user_id: text(body.user_id) || null, label: text(body.label, 120), max_devices: Math.max(1, Math.min(100, Number(body.max_devices) || 1)), expires_at: expiry(body.expires_at), notes: text(body.notes, 1000), status: "active" }).select().single();
+    const userId = await resolveUserId(body.user_id);
+    const { data, error } = await supabase.from("access_keys").insert({ key_value: keyValue, user_id: userId, label: text(body.label, 120), max_devices: Math.max(1, Math.min(100, Number(body.max_devices) || 1)), expires_at: expiry(body.expires_at), notes: text(body.notes, 1000), status: "active" }).select().single();
     if (error) throw error;
     return response({ ok: true, key: { ...data, key: data.key_value, expired: false } }, 201);
   }
@@ -328,7 +340,9 @@ async function adminKeys(req: Request, method: string, tail: string): Promise<Re
   if (method === "PATCH" || method === "PUT") {
     const body = await jsonBody(req);
     const status = ["active", "paused", "revoked"].includes(text(body.status ?? existing.status)) ? text(body.status ?? existing.status) : existing.status;
-    const { data, error } = await supabase.from("access_keys").update({ user_id: text(body.user_id ?? existing.user_id) || null, label: text(body.label ?? existing.label, 120), status, max_devices: Math.max(1, Math.min(100, Number(body.max_devices ?? existing.max_devices) || 1)), expires_at: expiry(body.expires_at ?? existing.expires_at), notes: text(body.notes ?? existing.notes, 1000), updated_at: nowIso() }).eq("id", tail).select().single();
+    const requestedUserId = Object.prototype.hasOwnProperty.call(body, "user_id") ? body.user_id : existing.user_id;
+    const userId = await resolveUserId(requestedUserId);
+    const { data, error } = await supabase.from("access_keys").update({ user_id: userId, label: text(body.label ?? existing.label, 120), status, max_devices: Math.max(1, Math.min(100, Number(body.max_devices ?? existing.max_devices) || 1)), expires_at: expiry(body.expires_at ?? existing.expires_at), notes: text(body.notes ?? existing.notes, 1000), updated_at: nowIso() }).eq("id", tail).select().single();
     if (error) throw error;
     return response({ ok: true, key: { ...data, key: data.key_value, expired: isExpired(data) } });
   }
@@ -408,7 +422,7 @@ async function route(req: Request): Promise<Response> {
   if (path === "/api/key-status" && method === "POST") return statusKey(req);
   if (path === "/api/logout-device" && method === "POST") {
     const body = await jsonBody(req); const key = await getKey(normalizeKey(body.key));
-    if (key) { const fp = text(body.device_fp || body.deviceFingerprint).toUpperCase(); await supabase.from("key_devices").delete().eq("key_id", key.id).eq("fingerprint", fp); await logUsage(key, "LOGOUT", req, 200, "device_unbound"); }
+    if (key) { const fp = text(body.device_fp || body.deviceFingerprint).toUpperCase(); await supabase.from("key_devices").delete().eq("key_id", key.id).eq("fingerprint", fp); await logUsage(key, "LOGOUT", req, 200, "device_unbound", fp); }
     return response({ ok: true });
   }
   if (path === "/api/admin/login" && method === "POST") return adminLogin(req);
