@@ -2,7 +2,9 @@
 
 ## Product intent & audience
 
-- Inferred: Instagram-style social analytics application; existing docs, data files, and web tools in the project.
+- Workspace is an analysis/reference project, not a deployable app: written reports (`docs`), Python CLI tools, demo data files, standalone HTML/CSS assets; no package.json.
+- Docs describe specs for a mobile-style social analytics UI (feed, profile, reels insights, analytics screens).
+- Docs specify that a rebuild must use its own name/branding, not Instagram's.
 - Audience: not yet established.
 
 ## Brand personality & voice
@@ -11,14 +13,16 @@
 
 ## Visual design & UX direction
 
-- Not yet established beyond existing project structure (docs, data, web tooling).
+- Not yet established beyond specs' mobile-style analytics UI (feed, profile, reels insights, analytics screens).
 
 ## Decisions, constraints & rationale
 
+- Deployment failed (ENOENT: no package.json) because the workspace has no app; declined to add dummy files just to pass deployment — offered to build the app from specs instead.
 - `.bolt/prompt` is authoritative for explicit user knowledge and global instructions; not present/empty this turn.
-- No authentication or credential requirements identified yet; never store credentials here if introduced later.
+- No authentication requirements identified; never store credentials here if introduced later.
 
 ## Open questions & assumptions
 
-- Assumption: the project is a social analytics app (from visible file structure) — needs confirmation.
-- Unknown: target users, core features to build first, database/backend choice, design direction.
+- Assumption: workspace is research/spec-only; the intended deployable app may live in another project.
+- Awaiting user direction: build the app from specs vs. point to the correct project.
+- Unknown: target users, backend/database choice, design direction.
