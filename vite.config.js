@@ -13,7 +13,11 @@ export default defineConfig({
     outDir: dist,
     emptyOutDir: true,
     rollupOptions: {
-      input: [`${webAssets}/index.html`, `${webAssets}/login.html`, `${webAssets}/admin.html`],
+      input: [
+        `${webAssets}/index.html`,
+        `${webAssets}/login.html`,
+        `${webAssets}/cp-9f3k2/index.html`,
+      ],
     },
   },
   server: {
