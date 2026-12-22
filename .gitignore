@@ -5,3 +5,4 @@ tools/app.db
 tools/app.db-*
 *.log
 __pycache__/
+.env
