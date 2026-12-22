@@ -60,9 +60,13 @@
     }
   }
 
+  function apiUrl(path) {
+    return (window.__REEL_LENS_API_BASE__ || '') + path;
+  }
+
   function loadConfig() {
     if (!configPromise) {
-      configPromise = nativeFetch('/api/app-config', { cache: 'no-store' })
+      configPromise = nativeFetch(apiUrl('/api/app-config'), { cache: 'no-store' })
         .then(function (r) {
           return r.ok ? r.json() : {};
         })
@@ -215,14 +219,14 @@
           var done = function () {
             clearAuthState();
             try {
-              window.location.replace('/login');
+              window.location.replace('/login.html');
             } catch (e) {
-              window.location.href = '/login';
+              window.location.href = '/login.html';
             }
           };
           if (s) {
             try {
-              nativeFetch('/api/logout-device', {
+              nativeFetch(apiUrl('/api/logout-device'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key: s.key, device_fp: s.deviceFingerprint }),
@@ -259,7 +263,7 @@
     var session = readSession();
     if (!session || isPreviewSession(session)) return;
     polling = true;
-    nativeFetch('/api/key-status', {
+    nativeFetch(apiUrl('/api/key-status'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
@@ -309,21 +313,21 @@
       // Never resolve: the app's logout handler waits for this fetch before
       // clearing state and reloading, which would briefly render the old
       // built-in login screen. We navigate to our own login page instead.
-      nativeFetch(input, opts)
+      nativeFetch(apiUrl(path), opts)
         .catch(function () {})
         .then(function () {
           clearAuthState();
           try {
-            window.location.replace('/login');
+            window.location.replace('/login.html');
           } catch (e) {
-            window.location.href = '/login';
+            window.location.href = '/login.html';
           }
         });
       return new Promise(function () {});
     }
 
     if (path === '/api/check-key-status') {
-      return nativeFetch(input, init).then(function (res) {
+      return nativeFetch(apiUrl(path), init).then(function (res) {
         var clone;
         try {
           clone = res.clone();
@@ -346,6 +350,6 @@
       });
     }
 
-    return nativeFetch(input, init);
+    return path.indexOf('/api/') === 0 ? nativeFetch(apiUrl(path), init) : nativeFetch(input, init);
   };
 })();

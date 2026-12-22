@@ -344,7 +344,7 @@ async function overview(): Promise<Response> {
     supabase.from("usage_logs").select("id", { count: "exact", head: true }),
     supabase.from("usage_logs").select("*").order("created_at", { ascending: false }).limit(12),
   ]);
-  return response({ stats: { users: users || 0, keys: keys || 0, active_keys: activeKeys || 0, devices: devices || 0, requests: requests || 0, requests_today: 0 }, top_keys: (await keyList()).slice(0, 6), recent_logs: recent || [] });
+  return response({ stats: { users: users || 0, keys: keys || 0, active_keys: activeKeys || 0, devices: devices || 0, requests: requests || 0, requests_today: 0 },  top_keys: (await keyList()).slice(0, 6), recent_logs: recent || [] });
 }
 
 async function devices(method: string, tail: string): Promise<Response> {

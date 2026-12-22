@@ -118,8 +118,16 @@
     };
   }
 
+  function apiUrl(path) {
+    return (window.__REEL_LENS_API_BASE__ || '') + path;
+  }
+
   async function api(path, opts) {
-    var res = await fetch(path, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {}));
+    var requestOpts = Object.assign({ credentials: 'omit', cache: 'no-store' }, opts || {});
+    requestOpts.headers = Object.assign({}, requestOpts.headers || {}, {
+      'X-Admin-Token': localStorage.getItem('reellens_admin_token') || ''
+    });
+    var res = await fetch(apiUrl(path), requestOpts);
     var data = {};
     try {
       data = await res.json();
@@ -161,13 +169,6 @@
     }
   }
 
-  var PANEL_PW_HASH = '7c952adfddc0a03440db9beef325569324ede4f6aa7130bdf09f86870b770c1e';
-
-  async function sha256Hex(text) {
-    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-  }
-
   async function handleLogin(e) {
     e.preventDefault();
     var input = $('adminPassword');
@@ -177,16 +178,9 @@
     btn.disabled = true;
     btn.textContent = 'Logging in…';
     try {
-      var entered = await sha256Hex(input.value);
-      if (entered === PANEL_PW_HASH) {
-        input.value = '';
-        state.me = { ok: true, username: 'admin', default_password: false };
-        showAdmin();
-        await loadBranding();
-        await switchTab('dashboard');
-        return;
-      }
       var data = await api('/api/admin/login', jsonOpts('POST', { password: input.value }));
+      if (!data || !data.token) throw new Error('Login failed.');
+      localStorage.setItem('reellens_admin_token', data.token);
       input.value = '';
       state.me = { ok: true, username: 'admin', default_password: !!data.default_password };
       showAdmin();
@@ -207,6 +201,7 @@
     } catch (e) {
       // still show login
     }
+    localStorage.removeItem('reellens_admin_token');
     state.me = null;
     showLogin();
   }
@@ -909,7 +904,7 @@
       }
       var action = target.getAttribute('data-action');
       if (!action) return;
-      var id = Number(target.getAttribute('data-id'));
+      var id = target.getAttribute('data-id');
       if (action === 'edit-user') {
         var user = (state.users || []).find(function (u) { return u.id === id; });
         if (user) openUserModal(user);
@@ -935,4 +930,7 @@
   // ------------------------------------------------------------------ init
   bindEvents();
   boot();
+  setInterval(function () {
+    if (!document.hidden && state.me) refreshCurrent().catch(function () {});
+  }, 10000);
 })();

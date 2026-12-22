@@ -161,8 +161,12 @@
     }
   }
 
+  function apiUrl(path) {
+    return (window.__REEL_LENS_API_BASE__ || '') + path;
+  }
+
   function loadConfig() {
-    fetch('/api/app-config', { cache: 'no-store' })
+    fetch(apiUrl('/api/app-config'), { cache: 'no-store' })
       .then(function (r) {
         return r.ok ? r.json() : null;
       })
@@ -233,7 +237,7 @@
     showError('');
     setLoading(true);
 
-    fetch('/api/check-key-status', {
+    fetch(apiUrl('/api/check-key-status'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
