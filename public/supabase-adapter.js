@@ -172,6 +172,11 @@
     getSession: getSession,
     setSession: setSession,
     clearSession: clearSession,
+    // Restore the tab session NOW, before the app bundle's boot gate reads
+    // localStorage['darksidex_auth_session']. Without this the gate sees no
+    // session (memorySession is still null on a fresh page load) and bounces
+    // the user back to the key screen even though /check-key-status succeeded.
+    boot: getSession(),
     purgeLegacy: function () {
       try {
         ['darksidex_auth_session', 'darksidex_logged_out_keys', 'darksidex_manual_logout']
