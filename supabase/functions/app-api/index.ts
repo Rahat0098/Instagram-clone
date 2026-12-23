@@ -1,5 +1,5 @@
 // ReelLens Gateway — Customer API Edge Function (License Key + Device Binding)
-// Deploy: supabase functions deploy app-api (JWT verification ON)
+// Deploy: supabase functions deploy app-api --no-verify-jwt (see supabase/config.toml; auth uses opaque session cookie/X-App-Session)
 import {
   clearSessionCookie,
   clientIp,

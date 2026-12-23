@@ -135,6 +135,9 @@
     // the opaque token instead of ever resending a plaintext license key.
     var routePath = (path === '/api/check-key-status' && s) ? '/api/key-status' : path;
     target += '/app-api' + routePath.replace(/^\/api/, '');
+    // Send the public anon key as Bearer JWT as well so app-api works whether
+    // deployed with verify_jwt=false (recommended) or Supabase's default true.
+    if (ANON && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + ANON);
     if (routePath !== '/api/check-key-status' && s) headers.set('X-App-Session', s.token);
     nativeInit.headers = headers;
     return new URL(target + search).toString();

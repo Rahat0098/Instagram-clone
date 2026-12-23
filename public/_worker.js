@@ -94,6 +94,9 @@ export default {
       const target = new URL(base + '/functions/v1' + mapped + url.search);
       const headers = new Headers(request.headers);
       headers.set('apikey', anon);
+      if (mapped.startsWith('/app-api/') && !headers.has('authorization')) {
+        headers.set('Authorization', 'Bearer ' + anon);
+      }
       headers.delete('host');
       const upstream = await fetch(new Request(target.toString(), {
         method: request.method,
@@ -106,10 +109,27 @@ export default {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
 
+    // Explicitly resolve branded pages because Cloudflare Pages ignores _redirects
+    // when _worker.js is present (Advanced Mode).
+    if (pathname === '/login' || pathname === '/login/' || pathname === '/admin' || pathname === '/admin/') {
+      const cleanPath = pathname.startsWith('/admin') ? '/admin' : '/login';
+      const htmlPath = cleanPath + '.html';
+      let page = await env.ASSETS.fetch(new Request(new URL(cleanPath, url).toString(), request));
+      if (page.status === 404) {
+        page = await env.ASSETS.fetch(new Request(new URL(htmlPath, url).toString(), request));
+      }
+      if (page.status >= 200 && page.status < 300) {
+        const out = new Headers(page.headers);
+        for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.set(k, v);
+        return new Response(page.body, { status: page.status, headers: out });
+      }
+    }
+
     const response = await env.ASSETS.fetch(request);
-    // SPA fallback for navigation requests that missed static files/redirects.
+    // SPA fallback for navigation requests that missed static files.
+    // Request '/' instead of '/index.html' to avoid Pages' 308 pretty-URL redirect.
     if (response.status === 404 && request.headers.get('accept')?.includes('text/html')) {
-      const indexRequest = new Request(new URL('/index.html', url).toString(), request);
+      const indexRequest = new Request(new URL('/', url).toString(), { method: 'GET', headers: request.headers });
       const index = await env.ASSETS.fetch(indexRequest);
       const out = new Headers(index.headers);
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.set(k, v);

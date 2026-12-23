@@ -1,0 +1,10 @@
+# ReelLens Gateway — Supabase Edge Functions configuration
+# app-api handles customer license/session authentication itself (HttpOnly cookie
+# or X-App-Session header), so gateway JWT verification is disabled for it.
+# admin-api strictly requires a verified Supabase Auth JWT + admin_roles RBAC.
+
+[functions.app-api]
+verify_jwt = false
+
+[functions.admin-api]
+verify_jwt = true
