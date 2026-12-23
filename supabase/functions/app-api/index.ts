@@ -4,7 +4,6 @@ import {
   clearSessionCookie,
   clientIp,
   corsHeaders,
-  env,
   errorResponse,
   HttpError,
   jsonResponse,
@@ -13,8 +12,6 @@ import {
   redact,
   routeOf,
   safeImageUrl,
-  safeUpstreamBase,
-  SECURITY_HEADERS,
   sessionCookie,
   sessionToken,
   sha256Hex,
@@ -166,15 +163,93 @@ async function handleAppLogout(req: Request): Promise<Response> {
   return jsonResponse(req, 200, { ok: true }, { "Set-Cookie": clearSessionCookie() });
 }
 
-function upstreamUrl(base: URL): URL {
-  const u = new URL(base.toString().replace(/\/+$/, ""));
-  if (u.pathname.endsWith("/instagram-scraper")) return u;
-  if (u.pathname.endsWith("/api")) {
-    u.pathname += "/instagram-scraper";
-  } else {
-    u.pathname += "/api/instagram-scraper";
-  }
-  return u;
+// Manual content mode: /api/instagram-scraper is served entirely from the
+// ig_accounts / ig_media tables edited in the Admin Panel. No upstream API,
+// no SCRAP_* secrets.
+
+interface MediaRow {
+  id: string;
+  code: string;
+  caption: string;
+  thumbnail_url: string;
+  video_url: string;
+  likes: number | string | null;
+  comments: number | string | null;
+  shares: number | string | null;
+  reposts: number | string | null;
+  views: number | string | null;
+  taken_at: string;
+}
+
+interface AccountRow {
+  id: string;
+  username: string;
+  full_name: string;
+  bio: string;
+  avatar_url: string;
+  category: string;
+  website: string;
+  external_url: string;
+  posts_count: number | string | null;
+  followers: number | string | null;
+  following: number | string | null;
+  is_verified: boolean;
+}
+
+function num(v: number | string | null | undefined): number {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function profileOf(a: AccountRow): Record<string, unknown> {
+  return {
+    username: a.username,
+    fullName: a.full_name,
+    avatarUrl: a.avatar_url,
+    bio: a.bio,
+    website: a.website || a.external_url || "",
+    postsCount: num(a.posts_count),
+    followers: num(a.followers),
+    following: num(a.following),
+    isVerified: !!a.is_verified,
+    category: a.category,
+  };
+}
+
+function mediaPayload(rows: MediaRow[]): Record<string, unknown>[] {
+  return rows.map((m) => ({
+    id: m.code || m.id,
+    code: m.code || m.id,
+    caption: m.caption,
+    thumbnail: m.thumbnail_url,
+    videoUrl: m.video_url,
+    likes: num(m.likes),
+    comments: num(m.comments),
+    shares: num(m.shares),
+    reposts: num(m.reposts),
+    views: num(m.views),
+    takenAt: m.taken_at,
+  }));
+}
+
+async function fetchAccountPayload(a: AccountRow): Promise<Record<string, unknown>> {
+  const { data, error } = await serviceClient()
+    .from("ig_media")
+    .select(
+      "id, code, caption, thumbnail_url, video_url, likes, comments, shares, reposts, views, taken_at",
+    )
+    .eq("account_id", a.id)
+    .order("taken_at", { ascending: false })
+    .order("sort_order", { ascending: true })
+    .limit(60);
+  if (error) throw new HttpError(503, "Content unavailable.", "content_error");
+  const rows = (data ?? []) as MediaRow[];
+  return {
+    profile: profileOf(a),
+    posts: mediaPayload(rows.filter((r) => !r.video_url)),
+    reels: mediaPayload(rows.filter((r) => !!r.video_url)),
+    highlights: [],
+  };
 }
 
 async function handleInstagramScraper(req: Request): Promise<Response> {
@@ -182,87 +257,71 @@ async function handleInstagramScraper(req: Request): Promise<Response> {
   const ip = clientIp(req);
   const keyId = Number(session.key_id);
   const fp = String(session.fingerprint ?? "");
-  const cfg = await getPublicSettings();
-  if (cfg.api_mode !== "live") {
-    await serviceClient().rpc("log_app_usage", {
-      p_key_id: keyId, p_action: "SCRAPER", p_path: "/api/instagram-scraper",
-      p_device_fp: fp, p_ip: ip, p_status: 503, p_meta: "api_not_configured",
-    });
-    throw new HttpError(503, "Scraper API is not configured. Set it in Admin → API & Settings.", "api_not_configured");
-  }
 
   await enforceRateLimit(req, "SCRAPER", 60, 600, ip, String(keyId));
   await enforceRateLimit(req, "SCRAPER_KEY", 120, 600, null, String(keyId));
 
-  const upstreamKey = env("SCRAP_API_KEY");
-  const upstreamBase = safeUpstreamBase(env("SCRAP_API_BASE"));
-  const upstreamFp = Deno.env.get("SCRAP_DEVICE_FP")?.trim() || fp;
-
   const body = await parseJsonBody(req, 2_000_000);
-  // Strip customer credentials; upstream only ever receives the operator key.
-  delete body.key;
-  delete body.access_key;
-  delete body.device_fp;
-  delete body.deviceFingerprint;
   const meta = body.discover ? "discover" : String(body.username ?? "").slice(0, 80);
+  let status = 200;
+  let payload: Record<string, unknown>;
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "x-access-key": upstreamKey,
-    "Authorization": `Bearer ${upstreamKey}`,
-    "x-device-fp": upstreamFp,
-  };
-  const trace = req.headers.get("x-trace-id");
-  if (trace && /^[A-Za-z0-9._-]{1,64}$/.test(trace)) headers["x-trace-id"] = trace;
-
-  let upstream: Response;
   try {
-    upstream = await fetch(upstreamUrl(upstreamBase), {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      redirect: "manual", // SSRF: never follow upstream redirects
-      signal: AbortSignal.timeout(50_000),
-    });
+    if (body.discover) {
+      // Discover feed: every account marked for discovery, same shape per account
+      // as the single-profile response so the bundle's feed cache builds normally.
+      const { data, error } = await serviceClient()
+        .from("ig_accounts")
+        .select("*")
+        .eq("is_discover", true)
+        .order("sort_order", { ascending: true })
+        .order("username", { ascending: true })
+        .limit(30);
+      if (error) throw new Error(error.message);
+      const accounts: Record<string, unknown>[] = [];
+      for (const a of (data ?? []) as AccountRow[]) {
+        accounts.push(await fetchAccountPayload(a));
+      }
+      payload = { accounts };
+    } else {
+      const username = String(body.username ?? "").trim().replace(/^@/, "").toLowerCase();
+      if (!username) throw new HttpError(400, "Username is required.", "invalid_request");
+      const { data: found, error } = await serviceClient()
+        .from("ig_accounts")
+        .select("*")
+        .ilike("username", username)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!found) {
+        status = 404;
+        payload = { ok: false, error: "Account not found", code: "not_found" };
+      } else {
+        payload = await fetchAccountPayload(found as AccountRow);
+      }
+    }
   } catch (e) {
     await serviceClient().rpc("log_app_usage", {
       p_key_id: keyId, p_action: "SCRAPER", p_path: "/api/instagram-scraper",
       p_device_fp: fp, p_ip: ip, p_status: 502, p_meta: redact(String(e)),
     });
-    throw new HttpError(502, "Scraper API request failed.", "upstream_error");
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(503, "Content service unavailable.", "content_error");
   }
 
-  const raw = await upstream.arrayBuffer();
-  if (raw.byteLength > 4_000_000) {
-    throw new HttpError(502, "Upstream response too large.", "upstream_too_large");
-  }
-  const contentType = (upstream.headers.get("content-type") ?? "application/json").slice(0, 120);
   await serviceClient().rpc("log_app_usage", {
     p_key_id: keyId,
     p_action: "SCRAPER",
     p_path: "/api/instagram-scraper",
     p_device_fp: fp,
     p_ip: ip,
-    p_status: upstream.status,
+    p_status: status,
     p_meta: redact(meta),
   });
-  const pass: Record<string, string> = {};
-  for (const h of ["x-cache", "x-cache-age", "x-duration-ms", "x-trace-id"]) {
-    const v = upstream.headers.get(h);
-    if (v && /^[A-Za-z0-9._: -]{1,120}$/.test(v)) pass[h] = v;
-  }
-  return new Response(raw, {
-    status: upstream.status,
-    headers: {
-      "Content-Type": contentType,
-      ...SECURITY_HEADERS,
-      ...pass,
-      ...corsHeaders(req),
-    },
-  });
+  return jsonResponse(req, status, payload);
 }
 
 async function handleImageProxy(req: Request): Promise<Response> {
+  // Kept for older cached bundles; manual-content image URLs are used directly.
   const session = await requireSession(req);
   await enforceRateLimit(req, "IMG_PROXY", 120, 600, clientIp(req), String(session.key_id));
   const url = safeImageUrl(new URL(req.url).searchParams.get("url"));

@@ -446,6 +446,168 @@ async function handleSettings(req: Request, admin: AdminIdentity): Promise<Respo
   throw new HttpError(405, "Method not allowed.");
 }
 
+// ------------------------------------------------------- content (manual)
+// Manual content editor backing store: ig_accounts + ig_media. The customer
+// app reads these via app-api; no upstream scraper API is involved.
+
+function normalizedUsername(raw: unknown): string {
+  const s = str(raw, 60).replace(/^@+/, "").toLowerCase();
+  if (!/^[a-z0-9._]{1,30}$/.test(s)) {
+    throw new HttpError(400, "Username must be 1-30 chars: letters, digits, dot or underscore.");
+  }
+  return s;
+}
+
+function safeUrl(raw: unknown, max: number): string {
+  const s = str(raw, max);
+  if (!s) return "";
+  if (!(s.startsWith("https://") || s.startsWith("/") || s.startsWith("data:image/"))) {
+    throw new HttpError(400, "Image URLs must be https:// links, /paths or data:image/.");
+  }
+  return s;
+}
+
+function nonNegative(v: unknown): number {
+  const n = Math.floor(Number(v ?? 0));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 9_999_999_999) : 0;
+}
+
+interface MediaInput {
+  kind: "post" | "reel";
+  code: string;
+  caption: string;
+  thumbnail_url: string;
+  video_url: string;
+  likes: number;
+  comments: number;
+  shares: number;
+  reposts: number;
+  views: number;
+  taken_at: string;
+  sort_order: number;
+}
+
+function parseMediaList(raw: unknown, max: number): MediaInput[] {
+  if (!Array.isArray(raw)) return [];
+  if (raw.length > max) throw new HttpError(413, "Too many media items.");
+  return raw.map((item, i) => {
+    const m = (item ?? {}) as Record<string, unknown>;
+    const kind = m.kind === "reel" ? "reel" : "post";
+    const thumbnail = safeUrl(m.thumbnail_url ?? m.thumbnail, 100_000);
+    if (!thumbnail) throw new HttpError(400, `Media item ${i + 1}: thumbnail image URL is required.`);
+    const videoUrl = safeUrl(m.video_url, 100_000);
+    if (kind === "reel" && !videoUrl) {
+      throw new HttpError(400, `Reel ${i + 1}: video URL is required.`);
+    }
+    const taken = str(m.taken_at, 40);
+    const takenDate = taken ? new Date(taken) : new Date();
+    return {
+      kind,
+      code: str(m.code, 60),
+      caption: str(m.caption, 2_200),
+      thumbnail_url: thumbnail,
+      video_url: videoUrl,
+      likes: nonNegative(m.likes),
+      comments: nonNegative(m.comments),
+      shares: nonNegative(m.shares),
+      reposts: nonNegative(m.reposts),
+      views: nonNegative(m.views),
+      taken_at: Number.isNaN(takenDate.getTime()) ? new Date().toISOString() : takenDate.toISOString(),
+      sort_order: nonNegative(m.sort_order),
+    } as MediaInput;
+  });
+}
+
+async function handleContent(req: Request, admin: AdminIdentity, tail: string): Promise<Response> {
+  const client = userClient(admin.token);
+  if (req.method === "GET" && !tail) {
+    const { data, error } = await client
+      .from("ig_accounts")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new HttpError(400, error.message);
+    return jsonResponse(req, 200, { accounts: data ?? [] });
+  }
+  if (req.method === "POST" && !tail) {
+    const body = await parseJsonBody(req, 400_000);
+    const username = normalizedUsername(body.username);
+    const media = parseMediaList(body.media, 60);
+    const { data: account, error } = await client.from("ig_accounts").insert({
+      username,
+      full_name: str(body.full_name, 120),
+      bio: str(body.bio, 2000),
+      avatar_url: safeUrl(body.avatar_url, 100_000),
+      category: str(body.category, 120),
+      website: str(body.website, 300),
+      posts_count: nonNegative(body.posts_count),
+      followers: nonNegative(body.followers),
+      following: nonNegative(body.following),
+      is_verified: !!body.is_verified,
+      is_discover: body.is_discover === undefined ? true : !!body.is_discover,
+      sort_order: nonNegative(body.sort_order),
+    }).select().single();
+    if (error) {
+      throw new HttpError(400, error.code === "23505" ? "An account with this username already exists." : error.message);
+    }
+    if (media.length) {
+      const { error: mediaErr } = await client.from("ig_media").insert(
+        media.map((m) => ({ ...m, account_id: (account as { id: string }).id })),
+      );
+      if (mediaErr) throw new HttpError(400, mediaErr.message);
+    }
+    return jsonResponse(req, 201, { ok: true, account });
+  }
+  const id = uuidOrNull(tail);
+  if (!id) throw new HttpError(404, "Account not found.");
+  if (req.method === "PATCH" || req.method === "PUT") {
+    const body = await parseJsonBody(req, 400_000);
+    const { data: existing } = await client.from("ig_accounts").select("id").eq("id", id).maybeSingle();
+    if (!existing) throw new HttpError(404, "Account not found.");
+    const patch: Record<string, unknown> = {};
+    if (body.username !== undefined) patch.username = normalizedUsername(body.username);
+    if (body.full_name !== undefined) patch.full_name = str(body.full_name, 120);
+    if (body.bio !== undefined) patch.bio = str(body.bio, 2000);
+    if (body.avatar_url !== undefined) patch.avatar_url = safeUrl(body.avatar_url, 100_000);
+    if (body.category !== undefined) patch.category = str(body.category, 120);
+    if (body.website !== undefined) patch.website = str(body.website, 300);
+    if (body.posts_count !== undefined) patch.posts_count = nonNegative(body.posts_count);
+    if (body.followers !== undefined) patch.followers = nonNegative(body.followers);
+    if (body.following !== undefined) patch.following = nonNegative(body.following);
+    if (body.is_verified !== undefined) patch.is_verified = !!body.is_verified;
+    if (body.is_discover !== undefined) patch.is_discover = !!body.is_discover;
+    if (body.sort_order !== undefined) patch.sort_order = nonNegative(body.sort_order);
+    if (Object.keys(patch).length) {
+      const { error } = await client.from("ig_accounts").update(patch).eq("id", id);
+      if (error) {
+        throw new HttpError(400, error.code === "23505" ? "An account with this username already exists." : error.message);
+      }
+    }
+    if (Array.isArray(body.media)) {
+      // Replace-with semantics: the editor always saves the full media list.
+      const { error: delErr } = await client.from("ig_media").delete().eq("account_id", id);
+      if (delErr) throw new HttpError(400, delErr.message);
+      const media = parseMediaList(body.media, 60);
+      if (media.length) {
+        const { error: mediaErr } = await client.from("ig_media").insert(
+          media.map((m) => ({ ...m, account_id: id })),
+        );
+        if (mediaErr) throw new HttpError(400, mediaErr.message);
+      }
+    }
+    const { data: account, error: readErr } = await client.from("ig_accounts").select("*").eq("id", id).maybeSingle();
+    if (readErr) throw new HttpError(400, readErr.message);
+    return jsonResponse(req, 200, { ok: true, account });
+  }
+  if (req.method === "DELETE") {
+    const { error } = await client.from("ig_accounts").delete().eq("id", id);
+    if (error) throw new HttpError(400, error.message);
+    return jsonResponse(req, 200, { ok: true });
+  }
+  throw new HttpError(405, "Method not allowed.");
+}
+
 // --------------------------------------------------------------- api test
 async function handleApiTest(req: Request, admin: AdminIdentity): Promise<Response> {
   await requireSuperadmin(req);
@@ -508,6 +670,9 @@ Deno.serve(async (req: Request) => {
     }
     if (route === "/devices" || route.startsWith("/devices/")) {
       return await handleDevices(req, admin, route.slice("/devices".length).replace(/^\//, ""));
+    }
+    if (route === "/content" || route.startsWith("/content/")) {
+      return await handleContent(req, admin, route.slice("/content".length).replace(/^\//, ""));
     }
     if (route === "/logs" && req.method === "GET") return await handleLogs(req, admin);
     if (route === "/settings") return await handleSettings(req, admin);
