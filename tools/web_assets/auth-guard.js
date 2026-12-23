@@ -60,6 +60,13 @@
     }
   }
 
+  function requireSession() {
+    if (readSession()) return true;
+    var next = window.location.pathname + window.location.search;
+    window.location.replace('/login.html?next=' + encodeURIComponent(next));
+    return false;
+  }
+
   function apiUrl(path) {
     return (window.__REEL_LENS_API_BASE__ || '') + path;
   }
@@ -286,6 +293,7 @@
       });
   }
 
+  if (!requireSession()) return;
   setInterval(pollStatus, 2000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) pollStatus();

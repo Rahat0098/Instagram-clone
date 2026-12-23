@@ -3,72 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#100515" />
+    <meta name="theme-color" content="#090a0d" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>ReelLens · Private reel insights &amp; analytics</title>
+    <title>Instagram insight</title>
     <link rel="icon" href="/brand-logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
     <script>window.__REEL_LENS_API_BASE__ = '__REEL_LENS_API_VALUE__';</script>
     <script src="/auth-guard.js" defer></script>
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { height: 100%; }
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-        background: #100515;
-        color: #f5eef8;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        line-height: 1.5;
-        overflow: hidden;
-      }
-      .bg-orbs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-      .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.35; }
-      .orb-a { width: 420px; height: 420px; top: -120px; left: -100px; background: #7c2d5e; }
-      .orb-b { width: 360px; height: 360px; bottom: -140px; right: -80px; background: #2d4a7c; }
-      .orb-c { width: 260px; height: 260px; top: 40%; left: 55%; background: #4a1d6e; }
-      main { position: relative; max-width: 460px; width: 100%; text-align: center; }
-      .card {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.09);
-        border-radius: 20px;
-        padding: 40px 32px;
-        backdrop-filter: blur(12px);
-      }
-      .logo { width: 72px; height: 72px; margin-bottom: 18px; }
-      h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
-      .tagline { color: #b9a8c4; font-size: 15px; margin-bottom: 26px; }
-      .actions { display: flex; flex-direction: column; gap: 12px; }
-      .btn {
-        display: inline-block; padding: 13px 20px; border-radius: 12px;
-        font-size: 15px; font-weight: 600; text-decoration: none;
-        transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-      }
-      .btn:hover { transform: translateY(-1px); }
-      .btn-primary { background: #a63d7a; color: #fff; }
-      .btn-primary:hover { background: #bd4b8c; }
-      .btn-ghost { background: transparent; color: #d9c8e4; border: 1px solid rgba(255, 255, 255, 0.16); }
-      .btn-ghost:hover { border-color: rgba(255, 255, 255, 0.34); color: #fff; }
-      footer { margin-top: 20px; font-size: 12.5px; color: #8a7a96; }
-    </style>
+    <script src="/app.js" defer></script>
   </head>
   <body>
-    <div class="bg-orbs" aria-hidden="true">
-      <span class="orb orb-a"></span>
-      <span class="orb orb-b"></span>
-      <span class="orb orb-c"></span>
-    </div>
-    <main>
-      <div class="card">
-        <img class="logo" src="/brand-logo.svg" alt="ReelLens logo" width="72" height="72" />
-        <h1>ReelLens</h1>
-        <p class="tagline">Private reel insights &amp; analytics</p>
-        <div class="actions">
-          <a class="btn btn-primary" href="/login.html">Enter with access key</a>
-        </div>
+    <div class="app-backdrop" aria-hidden="true"></div>
+    <main class="app-shell">
+      <header class="app-header">
+        <div class="brand-lockup"><div class="brand-mark">I</div><div><strong>Instagram insight</strong><span>Private analytics</span></div></div>
+        <button class="icon-button" type="button" data-action="logout" aria-label="Log out">↗</button>
+      </header>
+
+      <div class="app-content">
+        <section class="app-screen is-visible" data-screen="feed">
+          <div class="welcome-row"><div><p class="eyebrow">Good to see you</p><h1>Your insight space</h1></div><span class="live-pill"><i></i> Active</span></div>
+          <div class="feature-card"><div><p class="eyebrow">This week</p><h2>Keep your content moving</h2><p class="muted">Review your latest reach, engagement, and reel performance in one place.</p><button class="light-button" type="button" data-view-target="analytics">View analytics</button></div><div class="feature-orbit"><span></span><b>+24%</b><small>reach</small></div></div>
+          <div class="section-heading"><h2>Overview</h2><span>Updated just now</span></div>
+          <div class="metric-grid"><article class="metric-card"><span>Views</span><strong>11.6K</strong><small class="positive">+18.4%</small></article><article class="metric-card"><span>Reach</span><strong>2.7K</strong><small class="positive">+12.1%</small></article><article class="metric-card"><span>Followers</span><strong>54</strong><small class="positive">+8.6%</small></article><article class="metric-card"><span>Interactions</span><strong>1.4K</strong><small>Last 30 days</small></article></div>
+          <div class="section-heading"><h2>Recent reels</h2><button type="button" class="text-button" data-view-target="reels">See all</button></div>
+          <div class="reel-list"><article class="reel-card"><div class="reel-art art-one"><span>01</span><b>Build a better content rhythm</b></div><div class="reel-meta"><strong>Content overview</strong><span>4,912 views</span></div></article><article class="reel-card"><div class="reel-art art-two"><span>02</span><b>Simple ideas, stronger reach</b></div><div class="reel-meta"><strong>Audience signals</strong><span>3,840 views</span></div></article></div>
+        </section>
+
+        <section class="app-screen" data-screen="reels">
+          <div class="page-heading"><p class="eyebrow">Performance library</p><h1>Reels insights</h1><p class="muted">Your latest content performance, organized for quick review.</p></div>
+          <div class="insight-card"><div class="card-top"><span class="number-badge">01</span><span class="positive">+18.4%</span></div><h2>Content overview</h2><p class="muted">Your strongest signal this week is reach from the Reels tab.</p><div class="bar-stack"><div><span>Views</span><b>4,912</b></div><i><em style="width: 82%"></em></i><div><span>Accounts reached</span><b>2,730</b></div><i><em style="width: 64%"></em></i><div><span>Engagement</span><b>1,204</b></div><i><em style="width: 48%"></em></i></div></div>
+          <div class="insight-card"><div class="card-top"><span class="number-badge soft">02</span><span class="muted">Audience</span></div><h2>People are watching longer</h2><p class="muted">Average watch time is improving across your recent reels.</p><div class="line-chart"><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="chart-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div></div>
+        </section>
+
+        <section class="app-screen" data-screen="analytics">
+          <div class="page-heading"><p class="eyebrow">Your numbers</p><h1>Analytics</h1><p class="muted">A simple view of what is working right now.</p></div>
+          <div class="summary-card"><div><span>Growth score</span><strong>82</strong><small class="positive">Healthy momentum</small></div><div class="score-ring"><b>82</b></div></div>
+          <div class="section-heading"><h2>Views over time</h2><span>Last 7 days</span></div>
+          <div class="analytics-chart"><div class="chart-grid"><i></i><i></i><i></i></div><div class="chart-line"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div><div class="chart-labels wide"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="insight-row"><div><span class="dot blue"></span><strong>Followers</strong></div><b>36%</b></div><div class="insight-row"><div><span class="dot mint"></span><strong>Non-followers</strong></div><b>64%</b></div>
+        </section>
+
+        <section class="app-screen" data-screen="profile">
+          <div class="profile-head"><div class="profile-avatar">IS</div><div><p class="eyebrow">Account access</p><h1>Your profile</h1><p class="muted">Your private insight workspace</p></div></div>
+          <div class="profile-card"><div><span>Access status</span><strong><i class="status-dot"></i> Active</strong></div><div><span>Device</span><strong id="deviceValue">Connected device</strong></div></div>
+          <div class="settings-list"><button type="button" data-action="logout"><span>Log out from this device</span><b>↗</b></button><button type="button" data-view-target="feed"><span>Back to overview</span><b>›</b></button></div>
+        </section>
       </div>
-      <footer>Protected access · 1 key = 1 device</footer>
+
+      <nav class="bottom-nav" aria-label="App navigation"><button type="button" class="nav-item is-active" data-view="feed"><span>⌂</span><b>Home</b></button><button type="button" class="nav-item" data-view="reels"><span>▣</span><b>Reels</b></button><button type="button" class="nav-item" data-view="analytics"><span>◒</span><b>Analytics</b></button><button type="button" class="nav-item" data-view="profile"><span>○</span><b>Profile</b></button></nav>
     </main>
   </body>
 </html>
