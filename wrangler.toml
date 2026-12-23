@@ -1,0 +1,21 @@
+# ReelLens Gateway — Cloudflare Pages (Free plan)
+# Deploy from repo root:
+#   npx wrangler pages deploy public --project-name reellens-gateway
+# Set Pages environment variables (NOT secrets in this file):
+#   SUPABASE_URL=https://<project-ref>.supabase.co
+#   SUPABASE_ANON_KEY=<public anon key>
+#   ALLOWED_ORIGIN=https://<project>.pages.dev
+# Optional: configure a Free-plan Rate Limiting binding in the dashboard if
+# you want Cloudflare-edge throttling in addition to the Supabase DB limiter.
+
+name = "reellens-gateway"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+# Optional Cloudflare Rate Limiting binding (Free plan).
+# Uncomment and adjust after creating the namespace in the Cloudflare dashboard.
+# [[ratelimits]]
+# name = "API_RATE_LIMIT"
+# namespace_id = "reellens-api-free"
+# limit = 60
+# period = 60
