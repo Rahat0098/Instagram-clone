@@ -33,7 +33,7 @@
   Storage.prototype.getItem = function (key) {
     if (key === LEGACY_SESSION_KEY && memorySession) {
       return JSON.stringify({
-        key: memorySession.keyHint ? '••••-••••-' + memorySession.keyHint : 'SESSION',
+        key: memorySession.keyHint ? 'DEMO-' + memorySession.keyHint + '-XXXX' : 'SESSION',
         deviceFingerprint: memorySession.deviceFingerprint,
         loginAt: memorySession.loginAt,
       });
