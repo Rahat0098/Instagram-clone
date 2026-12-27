@@ -4,7 +4,7 @@
   "private": true,
   "description": "ReelLens Gateway static bundle (public/) deployed to Cloudflare Pages",
   "scripts": {
-    "build": "node -e \"console.log('Static bundle ready in public/ (no build step required)')\"",
+    "build": "node scripts/build.js",
     "check": "node --check public/supabase-adapter.js && node --check public/auth-guard.js && node --check public/login.js && node --check public/admin.js && node --check public/_worker.js && node --check supabase/functions/app-api/index.ts 2>/dev/null; node --check public/_worker.js && echo CHECKS_OK",
     "sync-login": "node scripts/sync-login.js",
     "dev": "node dev-server.js",
