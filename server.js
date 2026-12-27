@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT || 8787);
-const ROOT = path.join(__dirname, 'public');
+const ROOT = __dirname;
 const TMP = '/data/user/0/ai.antigem/files/usr/tmp/opencode';
 const KEY_FILE = path.join(TMP, 'apify_key.txt');
 const CACHE_FILE = path.join(TMP, 'apify_cache.json');
@@ -209,8 +209,8 @@ async function getFeedPool() {
     feedInflight = (async () => {
       const existing = Object.fromEntries(fresh.map(e => [e.data.profile.username, e]));
       const missing = FEED_USERS.filter(u => !existing[u]);
-      // First 4 in parallel for a quick usable pool; rest fill in background.
-      const first = missing.slice(0, Math.max(4 - fresh.length, 2));
+      // First 2 in parallel for a fast first paint; rest fill in background.
+      const first = missing.slice(0, Math.max(2 - fresh.length, 2));
       const rest = missing.slice(first.length);
       const built = await buildFeedEntries(first);
       for (const e of built) existing[e.data.profile.username] = e;
@@ -388,4 +388,6 @@ button{width:100%;border:0;border-radius:10px;background:#0095f6;color:#fff;font
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Preview running at http://127.0.0.1:${PORT}/ (posts limit: ${POSTS_LIMIT}, detail: ${POST_DETAIL_LEVEL})`);
+  // Pre-warm the real-account feed pool in the background on startup.
+  getFeedPool().catch(() => {});
 });
